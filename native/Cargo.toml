@@ -2,7 +2,7 @@
 name="avell-native"
 version="0.1.0"
 authors=["Renato Andrade"]
-description="RGB lighting control for the Avell A70i"
+description="RGB lighting control for the Avell ION A70i"
 edition="2024"
 rust-version="1.93"
 

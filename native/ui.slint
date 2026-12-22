@@ -45,9 +45,10 @@ component Btn inherits Rectangle {
         color: root.active ? Theme.text : Theme.muted;
     }
     if root.icon.width > 0 && root.show-label: HorizontalLayout {
+        y: (parent.height - self.height) / 2; height: 24px;
         alignment: center; spacing: 7px;
-        Image { source: root.icon; width: 19px; height: 19px; colorize: Theme.muted; }
-        Label { text: root.label; color: Theme.muted; }
+        Image { source: root.icon; width: 19px; height: 24px; image-fit: contain; colorize: Theme.muted; }
+        Label { text: root.label; height: 24px; color: Theme.muted; }
     }
     touch := TouchArea { mouse-cursor:pointer; clicked => { root.hit(); } }
     animate background { duration: 100ms; easing: ease; }
@@ -104,7 +105,8 @@ component Marker inherits Rectangle {
 export component Controller inherits Window {
     property <bool> picker: mode == 1;
     in property <bool> preview;
-    title: preview ? "Preview · No writes" : "Avell A70i RGB Control";
+    property <string> app-name: "Avell ION A70i RGB Control";
+    title: preview ? "Preview · No writes" : app-name;
     in property <bool> keyboard;
     in property <bool> keyboard-idle;
     in-out property <int> keyboard-timeout;
@@ -162,6 +164,7 @@ export component Controller inherits Window {
     callback drag(float,float);
     header := Rectangle {
         y: 0px; height: 48px + root.roomy * 10px;
+        background: root.glass ? Theme.bg.with-alpha(0.5) : transparent;
         Label { x: 20px + 8px * root.wide; width: parent.width - 164px; height: 36px; horizontal-alignment:left;
             text: root.title; font-weight: 600; font-size: 14px + 3px * root.wide; overflow: elide; }
         TouchArea { x: 0px; y: 0px; width: parent.width - 147px; height: parent.height;
@@ -466,7 +469,7 @@ export component Controller inherits Window {
             }
             Image { y: 27px; width: 72px; height: 72px; source: @image-url("icons/app.svg"); }
             Label { y: 117px; width: parent.width - 24px; height: 29px;
-                text: "Avell A70i RGB Control"; font-size: 18px; font-weight: 700; }
+                text: root.app-name; font-size: 18px; font-weight: 700; }
             Label { y: 152px; height: 24px; text: Locale.word("Version ", "Versão ") + root.version; color: Theme.muted; font-size: 14px; }
             Label { y: 187px; width: parent.width - 24px; height: 25px;
                 text: Locale.word("Created by Renato Andrade", "Criado por Renato Andrade"); font-size: 14px; }

@@ -244,6 +244,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let preview = std::env::args().any(|a| a == "--preview");
     let ui = Controller::new()?;
     let defaults = Preferences::read(&ui);
+    // Preserve the original preference directory across the display-name change.
     let path = PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("Missing LocalAppData")?)
         .join("Avell A70i RGB Control")
         .join("settings.json");

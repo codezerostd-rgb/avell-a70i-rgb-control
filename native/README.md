@@ -1,4 +1,4 @@
-# Avell A70i RGB Control
+# Avell ION A70i RGB Control
 
 Native Windows utility for the Avell ION A70i by Renato Andrade. The application uses Rust and Slint to control the front RGB light bar and single-zone keyboard independently.
 
