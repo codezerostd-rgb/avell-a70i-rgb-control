@@ -2,6 +2,7 @@
 mod bar;
 mod graphics;
 mod keyboard;
+mod keyboard_preview;
 use slint::{ComponentHandle, Model};
 slint::slint! {export {Controller, Locale} from "ui.slint";}
 use bar::{Bar, Lighting, Mode};
@@ -295,6 +296,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ui.set_preview(preview);
     ui.on_wheel(graphics::wheel);
     ui.on_color_square(graphics::color_square);
+    ui.on_keyboard_preview(keyboard_preview::render);
     ui.on_beam(graphics::beam);
     ui.on_rgb_color(|h, s, v| {
         let [r, g, b] = rgb(h, s, v);

@@ -14,7 +14,7 @@ global Theme {
     out property <color> bg: #14151b;
     out property <color> panel: glass ? #4a4d5b44 : #1d1f26;
     out property <color> raised: glass ? #555b6c77 : #353842;
-    out property <color> popup: glass ? #242631e8 : #1d1f26;
+    out property <color> popup: #242631;
     out property <color> field: glass ? #101117a6 : #14151b;
     out property <color> text: #f7f8fc;
     out property <color> muted: #b7bac7;
@@ -32,16 +32,22 @@ component Btn inherits Rectangle {
     in property <string> label;
     in property <bool> active;
     in property <image> icon;
+    in property <bool> show-label;
     callback hit;
     accessible-role: button;
     accessible-label: label;
     accessible-action-default => { root.hit(); }
     border-radius: 8px;
     background: active ? Theme.raised : touch.has-hover ? Theme.line : transparent;
-    if root.icon.width > 0: Image { source: root.icon; width: 19px; height: 19px; colorize: Theme.muted; }
+    if root.icon.width > 0 && !root.show-label: Image { source: root.icon; width: 19px; height: 19px; colorize: Theme.muted; }
     if root.icon.width == 0: Label { text: root.label; font-size: 15px;
         font-weight: root.active ? 600 : 400;
         color: root.active ? Theme.text : Theme.muted;
+    }
+    if root.icon.width > 0 && root.show-label: HorizontalLayout {
+        alignment: center; spacing: 7px;
+        Image { source: root.icon; width: 19px; height: 19px; colorize: Theme.muted; }
+        Label { text: root.label; color: Theme.muted; }
     }
     touch := TouchArea { mouse-cursor:pointer; clicked => { root.hit(); } }
     animate background { duration: 100ms; easing: ease; }
@@ -95,71 +101,6 @@ component Marker inherits Rectangle {
     width: 18px; height: 18px;
     Image { source: @image-url("icons/color-marker.svg"); width: 100%; height: 100%; }
 }
-component Keycap inherits Rectangle {
-    in property <string> caption;
-    in property <color> tint;
-    in property <float> intensity;
-    border-radius: 5px;
-    background: Theme.panel;
-    Rectangle {
-        border-radius: 5px;
-        background: @linear-gradient(180deg, root.tint.with-alpha(root.intensity * 0.30), root.tint.with-alpha(root.intensity * 0.07));
-        border-width: 1px;
-        border-color: root.intensity > 0 ? root.tint.with-alpha(0.25 + 0.65 * root.intensity) : Theme.line;
-    }
-    Label {
-        text: root.caption;
-        font-size: min(11px, parent.width * 0.44);
-        font-weight: 600;
-        color: root.intensity > 0 ? Theme.text : Theme.muted;
-    }
-}
-component KeyboardPreview inherits Rectangle {
-    in property <color> tint;
-    in property <float> intensity;
-    property <length> step: self.width / 15;
-    property <length> key-height: self.height / 2.65;
-    property <length> middle: (self.height - key-height) / 2;
-    clip: true;
-    for caption[i] in ["Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "´", "["]: Keycap {
-        x: i == 0 ? 0px : root.step * (i + 0.5);
-        y: root.middle - root.key-height - 4px;
-        width: root.step * (i == 0 ? 1.5 : 1) - 4px;
-        height: root.key-height;
-        caption: caption; tint: root.tint; intensity: root.intensity;
-    }
-    for caption[i] in ["Caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", "Ç", "~", "]"]: Keycap {
-        x: i == 0 ? 0px : root.step * (i + 0.5);
-        y: root.middle;
-        width: root.step * (i == 0 ? 1.5 : 1) - 4px;
-        height: root.key-height;
-        caption: caption; tint: root.tint; intensity: root.intensity;
-    }
-    Keycap {
-        x: root.step * 13.5;
-        y: root.middle - root.key-height - 4px;
-        width: root.step * 1.5 - 4px;
-        height: root.key-height * 2 + 4px;
-        caption: "Enter"; tint: root.tint; intensity: root.intensity;
-    }
-    for caption[i] in ["Shift", "\\", "Z", "X", "C", "V", "B", "N", "M", ",", ".", ";", "/", "Shift"]: Keycap {
-        x: i == 0 ? 0px : root.step * (i + 0.25);
-        y: root.middle + root.key-height + 4px;
-        width: root.step * (i == 0 ? 1.25 : i == 13 ? 1.75 : 1) - 4px;
-        height: root.key-height;
-        caption: caption; tint: root.tint; intensity: root.intensity;
-    }
-    Rectangle {
-        x: 0px; y: 0px; width: parent.width;
-        height: root.middle - 4px;
-        background: @linear-gradient(180deg, Theme.bg, Theme.bg.with-alpha(0));
-    }
-    Rectangle {
-        x: 0px; y: parent.height - self.height; width: parent.width;
-        height: root.middle - 4px;
-        background: @linear-gradient(0deg, Theme.bg, Theme.bg.with-alpha(0));
-    }
-}
 export component Controller inherits Window {
     property <bool> picker: mode == 1;
     in property <bool> preview;
@@ -192,6 +133,7 @@ export component Controller inherits Window {
     in-out property <float> val: 1;
     pure callback wheel(int) -> image;
     pure callback color-square(float,int,float) -> image;
+    pure callback keyboard-preview(int,int,float,color,float,color,color) -> image;
     in property <string> failure;
     in property <bool> copied;
     in property <bool> paused;
@@ -294,12 +236,13 @@ export component Controller inherits Window {
                 select(right) => { root.mode = right ? root.effect : 1; root.apply(); }
             }
         }
-        if root.keyboard: KeyboardPreview {
+        if root.keyboard: Image {
             x: 2px; width: parent.width - 1px;
             y: heading.y + heading.height + 8px;
             height: tabs.y + tabs.height - self.y;
-            tint: root.selected;
-            intensity: root.power && !root.keyboard-idle ? root.brightness / 100 : 0;
+            image-fit: fill;
+            source: root.keyboard-preview(round(self.width/1phx),round(self.height/1phx),1px/1phx,
+                root.selected,root.power && !root.keyboard-idle ? root.brightness / 100 : 0,Theme.panel,Theme.line);
         }
         body := Rectangle {
             y: tabs.y + tabs.height + 14px + 12px * root.roomy;
@@ -399,8 +342,9 @@ export component Controller inherits Window {
         x: frame.x; y: header.height + 18px;
         width: frame.width; height: parent.height - self.y - 28px;
         Btn {
-            x: 0px; y: 0px; width: 80px; height: 34px;
+            x: 0px; y: 0px; width: 92px; height: 34px;
             label: Locale.word("Back", "Voltar");
+            icon: @image-url("icons/ChevronLeft.svg"); show-label: true;
             hit => { root.settings-open = false; }
         }
         Label {
@@ -445,11 +389,12 @@ export component Controller inherits Window {
             }
         }
         Rectangle {
-            y: 379px; height: 48px; border-radius: 12px;
+            y: parent.height - self.height; height: 48px; border-radius: 12px;
             background: Theme.panel; border-width: 1px; border-color: Theme.line;
             Btn {
                 width: parent.width; height: parent.height;
                 label: Locale.word("About", "Sobre");
+                icon: @image-url("icons/Info.svg"); show-label: true;
                 hit => { root.about-open = true; menu-keys.focus(); }
             }
         }
