@@ -1,0 +1,518 @@
+import "fonts/Regular.ttf";
+import "fonts/SemiBold.ttf";
+import "fonts/Bold.ttf";
+
+export global Locale {
+    in-out property <bool> portuguese: true;
+    public pure function word(en: string, pt: string) -> string {
+        return portuguese ? pt : en;
+    }
+}
+
+global Theme {
+    out property <color> bg: #14151b;
+    out property <color> panel: #1d1f26;
+    out property <color> raised: #353842;
+    out property <color> text: #f7f8fc;
+    out property <color> muted: #b7bac7;
+    out property <color> line: #333641;
+    out property <color> rail: #444753;
+    out property <color> accent: #00e4ed;
+}
+component Label inherits Text {
+    color: Theme.text;
+    vertical-alignment: center;
+    horizontal-alignment: center;
+    font-size: 15px;
+}
+component Btn inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <image> icon;
+    callback hit;
+    accessible-role: button;
+    accessible-label: label;
+    accessible-action-default => { root.hit(); }
+    border-radius: 8px;
+    background: active ? Theme.raised : touch.has-hover ? Theme.line : transparent;
+    if root.icon.width > 0: Image { source: root.icon; width: 19px; height: 19px; colorize: Theme.muted; }
+    if root.icon.width == 0: Label { text: root.label; font-size: 15px;
+        font-weight: root.active ? 600 : 400;
+        color: root.active ? Theme.text : Theme.muted;
+    }
+    touch := TouchArea { mouse-cursor:pointer; clicked => { root.hit(); } }
+    animate background { duration: 100ms; easing: ease; }
+}
+component Tabs inherits Rectangle {
+    in property <string> first;
+    in property <string> second;
+    in property <bool> right;
+    callback select(bool);
+    background: Theme.panel; border-radius: 12px;
+    border-width: 1px; border-color: Theme.line;
+    height: 39px;
+    for label[i] in [root.first,root.second]: Btn {
+        x: 4px + (parent.width / 2 - 2px) * i; y: 4px; width: parent.width / 2 - 6px; height: 31px;
+        label: label; active: root.right == (i == 1);
+        hit => { root.select(i == 1); }
+    }
+}
+component Range inherits Rectangle {
+    in property <bool> speed;
+    in property <int> level;
+    callback update(int);
+    height: 32px;
+    property <int> low: speed ? 1 : 0;
+    property <int> high: speed ? 10 : 100;
+    accessible-role: slider;
+    accessible-label: speed ? Locale.word("Speed", "Velocidade") : Locale.word("Brightness", "Brilho");
+    accessible-value: level;
+    accessible-action-increment => { root.update(min(high,level + 1)); }
+    accessible-action-decrement => { root.update(max(low,level - 1)); }
+    Image { width: 20px; height: 20px; x: 0px; source: root.speed ? @image-url("icons/Gauge.svg") : @image-url("icons/Sun.svg"); colorize: Theme.text; }
+    Label { x: 29px; width: 95px; horizontal-alignment:left; text: root.accessible-label; }
+    Label { x: parent.width - 48px; width: 48px; horizontal-alignment:right; text: root.level + (root.speed ? "/10" : "%"); }
+    rail := Rectangle {
+        x: 124px; width: parent.width - self.x - 61px; height: 7px;
+        background: Theme.rail; border-radius: 4px;
+        fill := Rectangle {
+            x: 0px; width: parent.width * (root.level - root.low) / (root.high - root.low);
+            background: Theme.accent; border-radius: 4px;
+        }
+        Rectangle { x: fill.width - 9px; width: 18px; height: 18px; border-radius: 9px; background: white; border-color: #0002; border-width: 1px; }
+    }
+    TouchArea {
+        x: rail.x - 10px; width: rail.width + 20px; mouse-cursor:pointer;
+        function pick() { root.update(round(root.low + clamp((self.mouse-x - 10px) / rail.width,0,1) * (root.high - root.low))); }
+        pointer-event(e) => { if e.kind == PointerEventKind.down { self.pick(); } }
+        moved => { if self.pressed { self.pick(); } }
+    }
+}
+component Marker inherits Rectangle {
+    width: 18px; height: 18px;
+    Image { source: @image-url("icons/color-marker.svg"); width: 100%; height: 100%; }
+}
+component Keycap inherits Rectangle {
+    in property <string> caption;
+    in property <color> tint;
+    in property <float> intensity;
+    border-radius: 5px;
+    background: Theme.panel;
+    Rectangle {
+        border-radius: 5px;
+        background: @linear-gradient(180deg, root.tint.with-alpha(root.intensity * 0.30), root.tint.with-alpha(root.intensity * 0.07));
+        border-width: 1px;
+        border-color: root.intensity > 0 ? root.tint.with-alpha(0.25 + 0.65 * root.intensity) : Theme.line;
+    }
+    Label {
+        text: root.caption;
+        font-size: min(11px, parent.width * 0.44);
+        font-weight: 600;
+        color: root.intensity > 0 ? Theme.text : Theme.muted;
+    }
+}
+component KeyboardPreview inherits Rectangle {
+    in property <color> tint;
+    in property <float> intensity;
+    property <length> step: self.width / 15;
+    property <length> key-height: self.height / 2.65;
+    property <length> middle: (self.height - key-height) / 2;
+    clip: true;
+    for caption[i] in ["Tab", "Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P", "´", "["]: Keycap {
+        x: i == 0 ? 0px : root.step * (i + 0.5);
+        y: root.middle - root.key-height - 4px;
+        width: root.step * (i == 0 ? 1.5 : 1) - 4px;
+        height: root.key-height;
+        caption: caption; tint: root.tint; intensity: root.intensity;
+    }
+    for caption[i] in ["Caps", "A", "S", "D", "F", "G", "H", "J", "K", "L", "Ç", "~", "]"]: Keycap {
+        x: i == 0 ? 0px : root.step * (i + 0.5);
+        y: root.middle;
+        width: root.step * (i == 0 ? 1.5 : 1) - 4px;
+        height: root.key-height;
+        caption: caption; tint: root.tint; intensity: root.intensity;
+    }
+    Keycap {
+        x: root.step * 13.5;
+        y: root.middle - root.key-height - 4px;
+        width: root.step * 1.5 - 4px;
+        height: root.key-height * 2 + 4px;
+        caption: "Enter"; tint: root.tint; intensity: root.intensity;
+    }
+    for caption[i] in ["Shift", "\\", "Z", "X", "C", "V", "B", "N", "M", ",", ".", ";", "/", "Shift"]: Keycap {
+        x: i == 0 ? 0px : root.step * (i + 0.25);
+        y: root.middle + root.key-height + 4px;
+        width: root.step * (i == 0 ? 1.25 : i == 13 ? 1.75 : 1) - 4px;
+        height: root.key-height;
+        caption: caption; tint: root.tint; intensity: root.intensity;
+    }
+}
+export component Controller inherits Window {
+    property <bool> picker: mode == 1;
+    in property <bool> preview;
+    title: preview ? "Preview · No writes" : "Avell A70i RGB Control";
+    in property <bool> keyboard;
+    in property <bool> keyboard-idle;
+    in-out property <int> keyboard-timeout;
+    in property <string> version;
+    property <bool> settings-open;
+    property <bool> about-open;
+    callback settings-changed;
+    callback switch-device(bool);
+    in property <bool> glass;
+    no-frame:true; background: glass ? #14151be6 : Theme.bg;
+    default-font-family: "Plus Jakarta Sans";
+    preferred-width: 514px; preferred-height: 696px;
+    min-width: 380px; min-height: 510px;
+    property <float> roomy: clamp((self.height - 550px) / 146px, 0, 1);
+    property <float> wide: clamp((self.width - 380px) / 134px, 0, 1);
+    property <length> card-gap: 10px + roomy * 8px;
+    property <length> footer-pad: 18px + roomy * 12px;
+    in-out property <bool> power: true;
+    in-out property <int> mode: 1;
+    in-out property <int> effect: 3;
+    in-out property <int> brightness: 75;
+    in-out property <int> speed: 8;
+    in-out property <float> hue: 180;
+    in-out property <float> sat: 1;
+    in-out property <float> val: 1;
+    pure callback wheel(int) -> image;
+    pure callback color-square(float,int,float) -> image;
+    in property <string> failure;
+    in property <bool> copied;
+    in property <bool> paused;
+    property <color> selected: rgb-color(hue,sat,val);
+    property <string> hex: format-color(selected);
+    property <float> clock: picker || paused || settings-open ? 0 : animation-tick() / 1ms;
+    pure callback rgb-color(float,float,float) -> color;
+    pure callback format-color(color) -> string;
+    in-out property <[int]> presets: [0,0,0,0,0];
+    property <int> menu-mode;
+    property <length> menu-x;
+    property <length> menu-y;
+    function choose-preset(index:int) {
+        root.presets[root.menu-mode - 2] = index;
+        root.effect = root.menu-mode;
+        root.mode = root.menu-mode;
+        root.menu-mode = 0;
+        root.apply();
+    }
+    pure callback beam(int,float,color,int,int,int,float) -> image;
+    callback apply;
+    callback set-hex(string);
+    callback copy;
+    callback minimize;
+    callback quit;
+    callback drag(float,float);
+    header := Rectangle {
+        y: 0px; height: 48px + root.roomy * 10px;
+        Label { x: 20px + 8px * root.wide; width: parent.width - 164px; height: 36px; horizontal-alignment:left;
+            text: root.title; font-weight: 600; font-size: 14px + 3px * root.wide; overflow: elide; }
+        TouchArea { x: 0px; y: 0px; width: parent.width - 147px; height: parent.height;
+            moved => { if self.pressed { root.drag((self.mouse-x - self.pressed-x)/1px,(self.mouse-y - self.pressed-y)/1px); } }
+        }
+        Btn {
+            x: header.width - 142px; width: 36px; height: 34px;
+            label: Locale.word("Settings", "Configurações"); icon: @image-url("icons/Settings.svg");
+            active: root.settings-open;
+            hit => {
+                root.settings-open = !root.settings-open;
+                root.choosing = false;
+                root.menu-mode = 0;
+                root.about-open = false;
+            }
+        }
+        for glyph[i] in [Locale.word("Minimize", "Minimizar"),Locale.word("Close", "Fechar")]: Btn {
+            x: header.width - 100px + i * 42px; width: 36px; height: 34px;
+            label:glyph; icon: i == 0 ? @image-url("icons/Minus.svg") : @image-url("icons/X.svg");
+            hit => { if i == 0 { root.minimize(); } else { root.quit(); } }
+        }
+    }
+    property <bool> choosing;
+    property <string> device-name: keyboard ? Locale.word("Keyboard","Teclado") : Locale.word("Front light bar","Barra frontal");
+    frame := Rectangle {
+        width: min(parent.width - 36px - 36px * root.wide,480px); height: min(parent.height,760px);
+        visible: !root.settings-open;
+        heading := Rectangle {
+            x:0px; y: header.height + 8px + 15px * root.roomy; width: min(frame.width - 134px,238px); height: 40px;
+            background: transparent;
+            accessible-role:button; accessible-label:root.device-name;
+            accessible-action-default => { root.choosing = true; menu-keys.focus(); }
+            Image { x:3px; width:20px; height:20px; colorize:Theme.text;
+                source: root.keyboard ? @image-url("icons/Keyboard.svg") : @image-url("icons/RectangleHorizontal.svg"); }
+            Label { x:32px; width:parent.width - 60px; horizontal-alignment:left; text:root.device-name;
+                font-size:parent.width < 205px ? 15px : 17px; font-weight:600; }
+            Image { x:root.keyboard ? 110px : Locale.portuguese ? 150px : 169px; width:18px; height:18px; colorize:selector.has-hover || root.choosing ? Theme.accent : Theme.muted;
+                source:root.choosing ? @image-url("icons/ChevronUp.svg") : @image-url("icons/ChevronDown.svg"); }
+            selector := TouchArea { mouse-cursor:pointer; clicked => { root.choosing = true; menu-keys.focus(); } }
+        }
+        Rectangle {
+            x: parent.width - 53px; y: heading.y; width: 56px; height: 40px;
+            accessible-role: checkbox; accessible-label: root.device-name + Locale.word(" power", " iluminação");
+            accessible-checked: root.power;
+            accessible-action-default => { self.toggle(); }
+            function toggle() { root.power = !root.power; root.apply(); }
+            Rectangle {
+                width: 48px; height: 26px; border-radius: 13px;
+                background: root.power ? Theme.accent : Theme.rail;
+                Rectangle {
+                    x: root.power ? 25px : 3px; width: 20px; height: 20px;
+                    border-radius: 10px; background: white;
+                    animate x { duration: 160ms; easing: ease; }
+                }
+            }
+            TouchArea { mouse-cursor:pointer; clicked => { parent.toggle(); } }
+        }
+        strip := Rectangle {
+            x: 3px; y: heading.y + heading.height + 12px + 14px * root.roomy; width: parent.width - 6px; height: 8px;
+            visible: !root.keyboard;
+            Image {
+                width: parent.width; height: 32px; image-fit: fill;
+                property <bool> lit: root.power && root.brightness > 0;
+                source: root.beam(lit ? root.mode : 1,mod(root.clock / ((11 - root.speed) * 460),1),lit ? root.selected : Theme.line,round(self.width/1phx),round(self.height/1phx),root.mode == 1 ? 0 : root.presets[root.mode - 2],1px/1phx);
+                opacity: lit ? root.brightness / 100 : 1;
+            }
+        }
+        tabs := Rectangle {
+            y: strip.y + 27px + 11px * root.roomy; width: min(310px,parent.width * 0.7); height: 39px;
+            if !root.keyboard: Tabs {
+                first:Locale.word("Solid","Sólido"); second:Locale.word("Effects","Efeitos"); right: root.mode != 1;
+                select(right) => { root.mode = right ? root.effect : 1; root.apply(); }
+            }
+        }
+        if root.keyboard: KeyboardPreview {
+            x: 2px; width: parent.width - 1px;
+            y: heading.y + heading.height + 8px;
+            height: tabs.y + tabs.height - self.y;
+            tint: root.selected;
+            intensity: root.power && !root.keyboard-idle ? root.brightness / 100 : 0;
+        }
+        body := Rectangle {
+            y: tabs.y + tabs.height + 14px + 12px * root.roomy;
+            height: frame.height - self.y - root.footer-pad - 116px - 27px * root.roomy;
+            if root.picker: Rectangle {
+                width: round(min(body.height,body.width * 0.94)/1phx)*1phx; height: self.width;
+                Image { source:root.wheel(round(self.width/1phx)); width:100%; height:100%; image-fit:fill; }
+                Marker { x: parent.width * (0.5 + 0.462 * sin(root.hue * 1deg)) - 9px; y: parent.height * (0.5 - 0.462 * cos(root.hue * 1deg)) - 9px; }
+                TouchArea {
+                    mouse-cursor: crosshair;
+                    function pick() {
+                        root.hue = mod(360 + atan2((self.mouse-x - self.width/2)/1px,(self.height/2 - self.mouse-y)/1px)/1deg,360);
+                        root.apply();
+                    }
+                    pointer-event(e) => { if e.kind == PointerEventKind.down { self.pick(); } }
+                    moved => { if self.pressed { self.pick(); } }
+                }
+                Rectangle {
+                    width: parent.width * 0.51; height: self.width; border-radius: 6px;
+                    Image { width: 100%; height: 100%; image-fit: fill;
+                        source: root.color-square(root.hue,round(self.width/1phx),6px/1phx); }
+                    Marker { x: parent.width * root.sat - 9px; y: parent.height * (1 - root.val) - 9px; }
+                    TouchArea {
+                        mouse-cursor:crosshair;
+                        function pick() {
+                            root.sat = clamp(self.mouse-x/self.width,0,1);
+                            root.val = 1 - clamp(self.mouse-y/self.height,0,1);
+                            root.apply();
+                        }
+                        pointer-event(e) => { if e.kind == PointerEventKind.down { self.pick(); } }
+                        moved => { if self.pressed { self.pick(); } }
+                    }
+                }
+            }
+            if !root.picker: Rectangle {
+                for name[i] in ["Breathing","Wave","Marquee","Neon","Runner"]: Rectangle {
+                    width: i == 4 ? body.width : (body.width - root.card-gap)/2;
+                    height: (body.height - 2 * root.card-gap)/3;
+                    x: mod(i,2) * (self.width + root.card-gap); y: floor(i/2) * (self.height + root.card-gap);
+                    background: area.has-hover ? Theme.raised : Theme.panel;
+                    border-color: root.mode == i + 2 ? Theme.accent : Theme.line; border-width: 1px; border-radius: 12px;
+                    Image { width: min(170px,parent.width * 0.68); height: 22px; y: parent.height/2 - 22px - 4px * root.roomy; image-fit: fill;
+                        source: root.beam(i + 2,mod(root.clock/3000,1),#00ffff,round(self.width/1phx),round(self.height/1phx),root.presets[i],1px/1phx); }
+                    Label { text: name; y: parent.height/2 + 4px * root.roomy; height: 22px; }
+                    area := TouchArea {
+                        mouse-cursor:pointer;
+                        clicked => { root.effect = i + 2; root.mode = root.effect; root.apply(); }
+                    }
+                    if i != 1: Btn {
+                        width:30px; height:26px;
+                        x:parent.width - self.width - 6px;
+                        y:min(parent.height - self.height - 3px,parent.height/2 + 2px + 4px * root.roomy);
+                        label:name + Locale.word(" colors"," cores"); icon:@image-url("icons/Ellipsis.svg");
+                        active:root.menu-mode == i + 2;
+                        hit => {
+                            root.menu-x = frame.x + parent.x + self.x + self.width;
+                            root.menu-y = frame.y + body.y + parent.y + self.y;
+                            root.menu-mode = i + 2;
+                            menu-keys.focus();
+                        }
+                    }
+                }
+            }
+        }
+        if root.picker: Rectangle {
+            y: frame.height - root.footer-pad - 102px - 15px * root.roomy; height: 57px + 7px * root.roomy; background: Theme.panel; border-width: 1px; border-color: Theme.line; border-radius: 13px;
+            chip := Rectangle { x: 10px + 6px * root.wide; width: parent.width < 350px ? 26px : 35px; height: self.width; background:root.selected; border-radius: 7px; }
+            field := Rectangle {
+                x: chip.x + chip.width + 9px + 6px * root.wide; width: 112px; height: 34px; background: Theme.bg; border-color: Theme.line; border-width: 1px; border-radius: 7px;
+                entry := TextInput {
+                    x: 7px; width: 77px; font-size: 15px; color:Theme.text; text:root.hex; single-line:true; vertical-alignment:center;
+                    accepted => { self.clear-focus(); }
+                    changed has-focus => { if !self.has-focus && self.text != root.hex { root.set-hex(self.text); self.text = root.hex; } }
+                    property <string> actual: root.hex;
+                    changed actual => { self.text = root.hex; }
+                }
+                Btn { x: 81px; width: 30px; height: 32px; icon:root.copied ? @image-url("icons/Check.svg") : @image-url("icons/Copy.svg"); label:Locale.word("Copy color","Copiar cor"); hit => {root.copy();} }
+            }
+            divider := Rectangle { x: field.x + field.width + 9px + 6px * root.wide; width: 1px; height: 30px; background: Theme.line; }
+            for code[i] in [#ff3037,#ff9000,#ffda00,#18ee39,#164dff,#af20ff]: Rectangle {
+                property <length> gap: (frame.width - divider.x - 11px)/6;
+                width: min(23px,gap * 0.79); height: self.width; border-radius: self.width/2;
+                x: divider.x + 5px + gap * (i + 0.5) - self.width/2;
+                background: code;
+                TouchArea { mouse-cursor:pointer; clicked => { root.set-hex(root.format-color(code)); } }
+            }
+        }
+        if !root.picker: Range { y: brightness-row.y - 50px - 12px * root.roomy; speed: true; level: root.speed; update(n) => { root.speed = n; root.apply(); } }
+        brightness-row := Range { y: frame.height - root.footer-pad - self.height; level: root.brightness; update(n) => { root.brightness = n; root.apply(); } }
+        if root.failure != "": Rectangle {
+            y: tabs.y - 9px; height: 58px; background: Theme.panel; border-radius:8px; border-width:1px; border-color:#ee8077;
+            Label { x: 6px; width: parent.width - 90px; text: root.failure == "Could not save preferences" ? Locale.word("Could not save preferences","Não foi possível salvar as preferências") : Locale.word("Could not apply lighting","Não foi possível aplicar a iluminação"); wrap:word-wrap; font-size:13px; }
+            Btn { x:parent.width - 78px; width:72px; height:34px; label:Locale.word("Retry","Repetir"); active:true; hit => {root.apply();} }
+        }
+    }
+    if root.settings-open: Rectangle {
+        x: frame.x; y: header.height + 18px;
+        width: frame.width; height: parent.height - self.y - 28px;
+        Btn {
+            x: 0px; y: 0px; width: 80px; height: 34px;
+            label: Locale.word("Back", "Voltar");
+            hit => { root.settings-open = false; }
+        }
+        Label {
+            x: 0px; y: 52px; height: 34px; width: parent.width;
+            horizontal-alignment: left; text: Locale.word("Settings", "Configurações");
+            font-size: 23px; font-weight: 700;
+        }
+        Label {
+            x: 0px; y: 112px; height: 24px; width: parent.width;
+            horizontal-alignment: left; text: Locale.word("Language", "Idioma");
+            font-weight: 600;
+        }
+        Rectangle {
+            y: 145px; height: 48px; border-radius: 12px;
+            background: Theme.panel; border-width: 1px; border-color: Theme.line;
+            for language[i] in ["Português (Brasil)", "English"]: Btn {
+                x: 5px + i * (parent.width / 2 - 2.5px);
+                width: parent.width / 2 - 7.5px; height: parent.height - 10px;
+                label: language; active: Locale.portuguese == (i == 0);
+                hit => { Locale.portuguese = i == 0; root.settings-changed(); }
+            }
+        }
+        Label {
+            x: 0px; y: 221px; height: 26px; width: parent.width;
+            horizontal-alignment: left; font-weight: 600;
+            text: Locale.word("Keyboard backlight timeout", "Desligar luz do teclado");
+        }
+        Label {
+            x: 0px; y: 251px; height: 38px; width: parent.width;
+            horizontal-alignment: left; wrap: word-wrap; font-size: 13px; color: Theme.muted;
+            text: Locale.word("Turn the keyboard light off after inactivity.", "Apagar a luz do teclado após um período de inatividade.");
+        }
+        Rectangle {
+            y: 298px; height: 48px; border-radius: 12px;
+            background: Theme.panel; border-width: 1px; border-color: Theme.line;
+            for seconds[i] in [15,30,60,0]: Btn {
+                x: 5px + i * ((parent.width - 10px) / 4);
+                width: (parent.width - 10px) / 4; height: parent.height - 10px;
+                label: seconds == 0 ? Locale.word("Never", "Nunca") : seconds + " s";
+                active: root.keyboard-timeout == seconds;
+                hit => { root.keyboard-timeout = seconds; root.settings-changed(); }
+            }
+        }
+        Rectangle {
+            y: 379px; height: 48px; border-radius: 12px;
+            background: Theme.panel; border-width: 1px; border-color: Theme.line;
+            Btn {
+                width: parent.width; height: parent.height;
+                label: Locale.word("About", "Sobre");
+                hit => { root.about-open = true; menu-keys.focus(); }
+            }
+        }
+    }
+    menu-keys := FocusScope {
+        width:0px; height:0px;
+        key-pressed(event) => {
+            if root.about-open && event.text == Key.Escape {root.about-open = false;return accept;}
+            if root.menu-mode != 0 && event.text == Key.Escape {root.menu-mode = 0;return accept;}
+            if root.choosing && event.text == Key.Escape {root.choosing = false;return accept;}
+            if root.choosing && (event.text == Key.UpArrow || event.text == Key.DownArrow) {
+                root.switch-device(!root.keyboard);return accept;
+            }
+            if root.choosing && event.text == Key.Return {root.choosing = false;return accept;}
+            return reject;
+        }
+    }
+    if root.menu-mode != 0: Rectangle {
+        TouchArea { clicked => {root.menu-mode = 0;} }
+        Rectangle {
+            width:184px; height:166px; x:max(8px,root.menu-x - self.width);
+            y:root.menu-y + 30px + self.height < root.height - 8px ? root.menu-y + 30px : root.menu-y - self.height - 4px;
+            border-radius:12px; border-width:1px; border-color:Theme.rail; background:Theme.panel;
+            for name[i] in ["Rainbow","Aurora","Sunset","Ocean"]: Rectangle {
+                x:6px; y:6px + i*39px; width:172px; height:37px; border-radius:8px;
+                background: preset-row.has-hover ? Theme.raised : transparent;
+                accessible-role:button; accessible-label:name;
+                accessible-action-default => {root.choose-preset(i);}
+                Image { x:9px; width:49px; height:23px; source:root.beam(0,0,#fff,round(self.width/1phx),round(self.height/1phx),i,1px/1phx); }
+                Label { x:68px; width:75px; font-size:14px; horizontal-alignment:left; text:name; }
+                if root.presets[root.menu-mode - 2] == i: Image {
+                    x:146px; width:17px; height:17px; source:@image-url("icons/Check.svg"); colorize:Theme.accent;
+                }
+                preset-row := TouchArea { mouse-cursor:pointer; clicked => { root.choose-preset(i); } }
+            }
+        }
+    }
+    if root.choosing: Rectangle {
+        TouchArea { clicked => {root.choosing = false;} }
+        Rectangle {
+            x:frame.x; y:frame.y + heading.y + heading.height + 6px;
+            width:heading.width; height:98px; border-radius:12px; background:Theme.panel;
+            for name[i] in [Locale.word("Front light bar","Barra frontal"),Locale.word("Keyboard","Teclado")]: Rectangle {
+                property <bool> active: root.keyboard == (i == 1);
+                x:5px; y:5px + i * 45px; width:parent.width - 10px; height:43px;
+                border-radius:8px; background: row.has-hover ? Theme.line : active ? Theme.raised : transparent;
+                accessible-role:button; accessible-label:name;
+                accessible-action-default => {root.switch-device(i == 1);root.choosing = false;}
+                Image { x:9px; width:19px; height:19px; colorize:Theme.text;
+                    source:i == 1 ? @image-url("icons/Keyboard.svg") : @image-url("icons/RectangleHorizontal.svg"); }
+                Label { x:36px; width:parent.width - 65px; horizontal-alignment:left; text:name; font-size:14px; }
+                if active: Image { x:parent.width - 27px; width:17px; height:17px; source:@image-url("icons/Check.svg");
+                    colorize:Theme.accent; }
+                row := TouchArea { mouse-cursor:pointer; clicked => {root.switch-device(i == 1);root.choosing = false;} }
+            }
+        }
+    }
+    if root.about-open: Rectangle {
+        background: #0009;
+        TouchArea { clicked => {root.about-open = false;} }
+        Rectangle {
+            width: min(parent.width - 40px, 320px); height: 286px;
+            background: Theme.panel; border-width: 1px; border-color: Theme.line; border-radius: 18px;
+            TouchArea {}
+            Btn {
+                x: parent.width - 43px; y: 8px; width: 34px; height: 34px;
+                label: Locale.word("Close","Fechar"); icon: @image-url("icons/X.svg");
+                hit => {root.about-open = false;}
+            }
+            Image { y: 27px; width: 72px; height: 72px; source: @image-url("icons/app.svg"); }
+            Label { y: 117px; width: parent.width - 24px; height: 29px;
+                text: "Avell A70i RGB Control"; font-size: 18px; font-weight: 700; }
+            Label { y: 152px; height: 24px; text: Locale.word("Version ", "Versão ") + root.version; color: Theme.muted; font-size: 14px; }
+            Label { y: 187px; width: parent.width - 24px; height: 25px;
+                text: Locale.word("Created by Renato Andrade", "Criado por Renato Andrade"); font-size: 14px; }
+            Btn { y: 233px; height: 36px; width: 116px; active: true;
+                label: Locale.word("Close","Fechar"); hit => {root.about-open = false;} }
+        }
+    }
+}
