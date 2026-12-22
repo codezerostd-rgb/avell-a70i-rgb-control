@@ -1,4 +1,4 @@
-/native/target/
+/target/
 /*.exe
 /concepts/
 /RGB-INVESTIGATION.md

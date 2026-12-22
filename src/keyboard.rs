@@ -192,15 +192,15 @@ impl Keyboard {
         }
         let original = self.colors()?;
         for (i, channel) in RGB.into_iter().enumerate() {
-            if original[i] != desired[i] {
-                if let Err(e) = self.request(channel, Some(desired[i])) {
-                    for j in 0..i {
-                        if original[j] != desired[j] {
-                            let _ = self.request(RGB[j], Some(original[j]));
-                        }
+            if original[i] != desired[i]
+                && let Err(e) = self.request(channel, Some(desired[i]))
+            {
+                for j in 0..i {
+                    if original[j] != desired[j] {
+                        let _ = self.request(RGB[j], Some(original[j]));
                     }
-                    return Err(e);
                 }
+                return Err(e);
             }
         }
         self.idle()?;
