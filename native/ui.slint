@@ -146,6 +146,16 @@ component KeyboardPreview inherits Rectangle {
         height: root.key-height;
         caption: caption; tint: root.tint; intensity: root.intensity;
     }
+    Rectangle {
+        x: 0px; y: 0px; width: parent.width;
+        height: root.middle - 4px;
+        background: @linear-gradient(180deg, Theme.bg, Theme.bg.with-alpha(0));
+    }
+    Rectangle {
+        x: 0px; y: parent.height - self.height; width: parent.width;
+        height: root.middle - 4px;
+        background: @linear-gradient(0deg, Theme.bg, Theme.bg.with-alpha(0));
+    }
 }
 export component Controller inherits Window {
     property <bool> picker: mode == 1;
