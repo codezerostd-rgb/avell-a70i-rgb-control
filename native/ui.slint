@@ -10,13 +10,16 @@ export global Locale {
 }
 
 global Theme {
+    in-out property <bool> glass;
     out property <color> bg: #14151b;
-    out property <color> panel: #1d1f26;
-    out property <color> raised: #353842;
+    out property <color> panel: glass ? #4a4d5b44 : #1d1f26;
+    out property <color> raised: glass ? #555b6c77 : #353842;
+    out property <color> popup: glass ? #242631e8 : #1d1f26;
+    out property <color> field: glass ? #101117a6 : #14151b;
     out property <color> text: #f7f8fc;
     out property <color> muted: #b7bac7;
-    out property <color> line: #333641;
-    out property <color> rail: #444753;
+    out property <color> line: glass ? #78819a45 : #333641;
+    out property <color> rail: glass ? #777e9166 : #444753;
     out property <color> accent: #00e4ed;
 }
 component Label inherits Text {
@@ -170,6 +173,7 @@ export component Controller inherits Window {
     callback settings-changed;
     callback switch-device(bool);
     in property <bool> glass;
+    changed glass => { Theme.glass = root.glass; }
     no-frame:true; background: glass ? #14151be6 : Theme.bg;
     default-font-family: "Plus Jakarta Sans";
     preferred-width: 514px; preferred-height: 696px;
@@ -279,7 +283,7 @@ export component Controller inherits Window {
             Image {
                 width: parent.width; height: 32px; image-fit: fill;
                 property <bool> lit: root.power && root.brightness > 0;
-                source: root.beam(lit ? root.mode : 1,mod(root.clock / ((11 - root.speed) * 460),1),lit ? root.selected : Theme.line,round(self.width/1phx),round(self.height/1phx),root.mode == 1 ? 0 : root.presets[root.mode - 2],1px/1phx);
+                source: root.beam(lit ? root.mode : 1,mod(root.clock / ((11 - root.speed) * 460),1),lit ? root.selected : #333641,round(self.width/1phx),round(self.height/1phx),root.mode == 1 ? 0 : root.presets[root.mode - 2],1px/1phx);
                 opacity: lit ? root.brightness / 100 : 1;
             }
         }
@@ -364,7 +368,7 @@ export component Controller inherits Window {
             y: frame.height - root.footer-pad - 102px - 15px * root.roomy; height: 57px + 7px * root.roomy; background: Theme.panel; border-width: 1px; border-color: Theme.line; border-radius: 13px;
             chip := Rectangle { x: 10px + 6px * root.wide; width: parent.width < 350px ? 26px : 35px; height: self.width; background:root.selected; border-radius: 7px; }
             field := Rectangle {
-                x: chip.x + chip.width + 9px + 6px * root.wide; width: 112px; height: 34px; background: Theme.bg; border-color: Theme.line; border-width: 1px; border-radius: 7px;
+                x: chip.x + chip.width + 9px + 6px * root.wide; width: 112px; height: 34px; background: Theme.field; border-color: Theme.line; border-width: 1px; border-radius: 7px;
                 entry := TextInput {
                     x: 7px; width: 77px; font-size: 15px; color:Theme.text; text:root.hex; single-line:true; vertical-alignment:center;
                     accepted => { self.clear-focus(); }
@@ -386,7 +390,7 @@ export component Controller inherits Window {
         if !root.picker: Range { y: brightness-row.y - 50px - 12px * root.roomy; speed: true; level: root.speed; update(n) => { root.speed = n; root.apply(); } }
         brightness-row := Range { y: frame.height - root.footer-pad - self.height; level: root.brightness; update(n) => { root.brightness = n; root.apply(); } }
         if root.failure != "": Rectangle {
-            y: tabs.y - 9px; height: 58px; background: Theme.panel; border-radius:8px; border-width:1px; border-color:#ee8077;
+            y: tabs.y - 9px; height: 58px; background: Theme.popup; border-radius:8px; border-width:1px; border-color:#ee8077;
             Label { x: 6px; width: parent.width - 90px; text: root.failure == "Could not save preferences" ? Locale.word("Could not save preferences","Não foi possível salvar as preferências") : Locale.word("Could not apply lighting","Não foi possível aplicar a iluminação"); wrap:word-wrap; font-size:13px; }
             Btn { x:parent.width - 78px; width:72px; height:34px; label:Locale.word("Retry","Repetir"); active:true; hit => {root.apply();} }
         }
@@ -468,7 +472,7 @@ export component Controller inherits Window {
         Rectangle {
             width:184px; height:166px; x:max(8px,root.menu-x - self.width);
             y:root.menu-y + 30px + self.height < root.height - 8px ? root.menu-y + 30px : root.menu-y - self.height - 4px;
-            border-radius:12px; border-width:1px; border-color:Theme.rail; background:Theme.panel;
+            border-radius:12px; border-width:1px; border-color:Theme.rail; background:Theme.popup;
             for name[i] in ["Rainbow","Aurora","Sunset","Ocean"]: Rectangle {
                 x:6px; y:6px + i*39px; width:172px; height:37px; border-radius:8px;
                 background: preset-row.has-hover ? Theme.raised : transparent;
@@ -487,7 +491,7 @@ export component Controller inherits Window {
         TouchArea { clicked => {root.choosing = false;} }
         Rectangle {
             x:frame.x; y:frame.y + heading.y + heading.height + 6px;
-            width:heading.width; height:98px; border-radius:12px; background:Theme.panel;
+            width:heading.width; height:98px; border-radius:12px; background:Theme.popup;
             for name[i] in [Locale.word("Front light bar","Barra frontal"),Locale.word("Keyboard","Teclado")]: Rectangle {
                 property <bool> active: root.keyboard == (i == 1);
                 x:5px; y:5px + i * 45px; width:parent.width - 10px; height:43px;
@@ -508,7 +512,7 @@ export component Controller inherits Window {
         TouchArea { clicked => {root.about-open = false;} }
         Rectangle {
             width: min(parent.width - 40px, 320px); height: 286px;
-            background: Theme.panel; border-width: 1px; border-color: Theme.line; border-radius: 18px;
+            background: Theme.popup; border-width: 1px; border-color: Theme.line; border-radius: 18px;
             TouchArea {}
             Btn {
                 x: parent.width - 43px; y: 8px; width: 34px; height: 34px;
