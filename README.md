@@ -7,16 +7,24 @@ Native Windows utility for the Avell ION A70i by Renato Andrade. The application
 - Optional keyboard backlight timeout after 15, 30 or 60 seconds of system inactivity. Activity restores the selected color while the application is running.
 - Windows Acrylic backdrop with a dark tint, vector icons and Plus Jakarta Sans.
 
-## Build
+## Build from source on Windows
 
-Install Rust 1.93 or later, the Windows MSVC toolchain and the Windows SDK. From the repository root run:
+1. Install [Git for Windows](https://git-scm.com/download/win).
+2. Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/downloads/) with the **Desktop development with C++** workload. Include the MSVC x64 build tools and a Windows SDK.
+3. Install [Rust via rustup](https://rustup.rs/) with the Windows MSVC toolchain. Rust 1.93 or later is required.
+4. Open PowerShell, clone the repository, and build.
 
 ```powershell
+git clone https://github.com/codezerostd-rgb/avell-a70i-rgb-control.git
+Set-Location avell-a70i-rgb-control
 cargo build --release --locked
-cargo test --release --locked
 ```
 
-The executable is `target/release/avell-native.exe`. Launch it normally for hardware control, or pass `--preview` to disable hardware writes and preference persistence.
+Run `.\target\release\avell-native.exe` for normal hardware control. To try the UI without writing to the hardware or saving preferences, run:
+
+```powershell
+.\target\release\avell-native.exe --preview
+```
 
 The app stores lighting and application preferences in %LOCALAPPDATA%\Avell A70i RGB Control. Keyboard control requires the existing Avell ACPI driver. Keep Avell's system drivers and services installed. To avoid conflicting light commands, use only one RGB control application at a time.
 
@@ -34,7 +42,7 @@ The Windows CI workflow runs these checks and builds the release executable for 
 
 ## License
 
-Copyright © Renato Andrade. The application is a private project. See [LICENSE](LICENSE) for the copyright notice.
+Copyright © 2026 Renato Andrade. The application source is licensed under [GPL-3.0-only](LICENSE). Bundled fonts and icons retain their own licenses.
 
 ## Assets
 
