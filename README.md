@@ -7,6 +7,12 @@ Native Windows utility for the Avell ION A70i by Renato Andrade. The application
 - Optional keyboard backlight timeout after 15, 30 or 60 seconds of system inactivity. Activity restores the selected color while the application is running.
 - Windows Acrylic backdrop with a dark tint, vector icons and Plus Jakarta Sans.
 
+## Download
+
+[Download v0.1.0 for Windows x64 (ZIP)](https://drive.google.com/file/d/1J1qZGqUVzcIKlBczjUnZh3daS6YvCirt/view?usp=sharing)
+
+Extract the ZIP, then run `Avell ION A70i RGB Control.exe`. The archive includes a quick-start guide and the matching source snapshot.
+
 ## Screenshot
 
 <img src="docs/keyboard-control.png" width="430" alt="Keyboard lighting controls with the ABNT2 keyboard preview and color picker">
